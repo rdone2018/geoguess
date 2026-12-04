@@ -422,10 +422,10 @@ async function insertScore(sessionId, userId, round, distanceKm, timeBonus, poin
 
 async function getSessionGuesses(sessionId, round) {
   const conn = await getPool().getConnection();
-  const [rows] = await conn.execute(`
+  const [rows] = await conn.execute(
     SELECT u.username, s.guess_lat AS lat, s.guess_lng AS lng
      FROM scores s JOIN users u ON s.user_id = u.id
-     WHERE s.session_id = ? AND s.round = ?`,
+     WHERE s.session_id = ? AND s.round = ?,
     [sessionId, round]
   );
   conn.release();
