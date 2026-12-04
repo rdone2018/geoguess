@@ -330,22 +330,19 @@
         const s = remainingTime % 60;
         timerEl.textContent = m + ':' + String(s).padStart(2, '0');
         bar.style.color = remainingTime <= 10 ? '#ff5252' : '#ffab40';
-        const flashing = Math.floor(Date.now() / 150) % 2 === 0;
         if (remainingTime > 0 && remainingTime <= 10) {
-          bar.style.background = flashing ? '#c62828' : '#b71c1c';
-          if (!window._barBlinkInterval) {
-            window._barBlinkInterval = setInterval(function() {
-              const f = Math.floor(Date.now() / 150) % 2 === 0;
-              bar.style.background = f ? '#c62828' : '#b71c1c';
-            }, 150);
-          }
+          const flashing = Math.floor(Date.now() / 250) % 2 === 0;
+          document.body.style.background = flashing ? '#c62828' : '#1a1a2e';
         } else {
-          bar.style.background = '#0f3460';
-          if (window._barBlinkInterval) {
-            clearInterval(window._barBlinkInterval);
-            window._barBlinkInterval = null;
-          }
+          document.body.style.background = '#1a1a2e';
         }
+        if (remainingTime <= 0) {
+          onTimeout();
+          return;
+        }
+        remainingTime--;
+      }
+      update();
       countdownInterval = setInterval(update, 1000);
     }
 
