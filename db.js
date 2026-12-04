@@ -434,19 +434,6 @@ async function getSessionGuesses(sessionId, round) {
   return rows;
 }
 
-async function getSessionLocationByRound(sessionId, round) {
-  const conn = await getPool().getConnection();
-  const [rows] = await conn.execute(
-    `SELECT l.latitude, l.longitude, l.label FROM location l
-     WHERE l.session_id = ?
-     ORDER BY l.id ASC
-     LIMIT 1 OFFSET ?`,
-    [sessionId, Math.max(round - 1, 0)]
-  );
-  conn.release();
-  return rows[0] || null;
-}
-
 async function getSessionScores(sessionId) {
   const conn = await getPool().getConnection();
   const [rows] = await conn.execute(
@@ -481,5 +468,5 @@ module.exports = {
   createSession, getSessionByCode, getSessionById, joinSession, getSessionPlayers, startSession, finishAllSessions,
   updateSessionSettings, nextRound,
   insertLocation, getLatestLocation, setSessionLocation, getSessionLocation,
-  insertScore, getSessionGuesses, getSessionLocationByRound, getSessionScores, getPendingPlayers
+  insertScore, getSessionGuesses, getSessionScores, getPendingPlayers
 };
