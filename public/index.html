@@ -1240,10 +1240,11 @@ async function startNextRound() {
         let wlat = 0, wlng = 0;
         const wantedMarker = L.marker([wlat, wlng], { color: '#c62828' }).addTo(map);
         const allPoints = [];
-        guesses.forEach(g => {
-          const valid = g.lat != null && g.lng != null;
-          if (!valid) return;
-          const isMe = !!myName && g.username === myName;
+         guesses.forEach(g => {
+           const hasGuess = g.distance != null;
+           const validCoords = g.lat != null && g.lng != null;
+           if (!hasGuess || !validCoords) return;
+           const isMe = !!myName && g.username === myName;
           const color = isMe ? greenColor : blueColor;
           const label = isMe ? `${g.username} (you)` : g.username;
           const icon = L.divIcon({
