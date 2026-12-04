@@ -630,9 +630,10 @@
         if (wanted) {
           const wlat = wanted.lat != null ? wanted.lat : 0;
           const wlng = wanted.lng != null ? wanted.lng : 0;
+          const wantedName = currentLabel || 'Wanted location';
           roundResultMarkers.push(L.marker([wlat, wlng], { color: '#c62828' }).addTo(map)
-            .bindTooltip('Wanted location', { permanent: true, offset: [0, -10] })
-            .bindPopup(`<b>Wanted Location</b><br>${currentLabel || ''}<br>${wlat.toFixed(5)}, ${wlng.toFixed(5)}`));
+            .bindTooltip(wantedName, { permanent: true, direction: 'top', offset: [0, -10] })
+            .bindPopup(`<b>${wantedName}</b><br>${currentLabel || ''}<br>${wlat.toFixed(5)}, ${wlng.toFixed(5)}`));
           map.setView([wlat, wlng], 6);
         } else {
           roundResultMarkers.push(L.marker([0, 0]).addTo(map).bindTooltip('Wanted location', { permanent: true }));
