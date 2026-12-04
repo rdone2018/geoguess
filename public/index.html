@@ -609,11 +609,7 @@
     async function showRoundResults() {
       if (!map || !window.L) return;
       const round = currentRound;
-      let locationLabel = '';
       try {
-        const locRes = await fetch(`/api/session/${sessionCode}/location?round=${round}`);
-        const locData = await locRes.json();
-        if (locData && typeof locData.label === 'string') locationLabel = locData.label;
         const res = await fetch(`/api/session/${sessionCode}/guesses?round=${round}`);
         const data = await res.json();
         const guesses = (data && Array.isArray(data.guesses)) ? data.guesses : [];
@@ -633,13 +629,13 @@
         const wanted = currentPos || guesses[0];
         if (wanted) {
           const wlat = wanted.lat != null ? wanted.lat : 0;
-          const wlng = wanted.lng != null ? desired.lng : 0;
+          const wlng = wanted.lng != null ? wanted.lng : 0;
           roundResultMarkers.push(L.marker([wlat, wlng], { color: '#c62828' }).addTo(map)
-            .bindTooltip(locationLabel || 'Wanted location', { permanent: true, offset: [0, -10] })
-            .bindPopup(`<b>${locationLabel || 'Wanted Location'}</b><br>${wlat.toFixed(5)}, ${wlng.toFixed(5)}`));
+            .bindTooltip('Wanted location', { permanent: true, offset: [0, -10] })
+            .bindPopup(`<b>Wanted Location</b><br>${currentLabel || ''}<br>${wlat.toFixed(5)}, ${wlng.toFixed(5)}`));
           map.setView([wlat, wlng], 6);
         } else {
-          roundResultMarkers.push(L.marker([0, 0]).addTo(map).bindTooltip(locationLabel || 'Wanted location', { permanent: true }));
+          roundResultMarkers.push(L.marker([0, 0]).addTo(map).bindTooltip('Wanted location', { permanent: true }));
         }
         roundResultTimer = setInterval(() => {
           clearRoundResultMarkers();
