@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const path = require('path');
 const db = require('./db');
 
@@ -300,6 +300,16 @@ app.get('/api/session/:code/guesses', async (req, res) => {
     const round = req.query.round ? parseInt(req.query.round) : session.current_round;
     const guesses = await db.getSessionGuesses(session.id, round);
     res.json({ guesses });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+app.get('/api/session/:code/location', async (req, res) => {
+  try {
+    const session = await db.getSessionByCode(req.params.code);
+    if (!session) return res.status(404).json({ error: 'Session not found' });
+    const loc = await db.getSessionLocation(session.id);
+    res.json(loc ? { lat: loc.latitude, lng: loc.longitude, label: null } : { lat: null, lng: null, label: null });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

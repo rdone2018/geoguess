@@ -1240,44 +1240,53 @@ async function startNextRound() {
         let wlat = 0, wlng = 0;
         const wantedMarker = L.marker([wlat, wlng], { color: '#c62828' }).addTo(map);
         const allPoints = [];
-         guesses.forEach(g => {
-           const hasGuess = g.distance != null;
-           const validCoords = g.lat != null && g.lng != null;
-           if (!hasGuess || !validCoords) return;
-           const isMe = !!myName && g.username === myName;
-          const color = isMe ? greenColor : blueColor;
-          const label = isMe ? `${g.username} (you)` : g.username;
-          const icon = L.divIcon({
-            className: '',
-            html: `<div style='color:#fff;background:${color};padding:2px 6px;border-radius:4px;font-size:11px;font-weight:bold;white-space:nowrap;text-align:center;'>${label}</div>`,
-            iconAnchor: [0, -24]
-          });
-          const marker = L.marker([g.lat, g.lng], { color }).addTo(map);
-          marker.setIcon(icon);
-          marker.bindPopup(`<b>${g.username}</b><br>Guess location<br>${formatDistance(g.distance || 0)} away`);
-          roundResultMarkers.push(marker);
-          allPoints.push([g.lat, g.lng]);
+        // Filter out timed-out players whose guess landed at [0,0] so their markers don't cluster in the Gulf of Guinea.
+        const validGuesses = guesses.filter(g => g.distance != null && g.lat != null && g.lng != null && !(Math.abs(g.lat) < 0.01 && Math.abs(g.lng) < 0.01));
+        validGuesses.forEach(g => {
+          const isMe = !!myName && g.username === myName;
+         const color = isMe ? greenColor : blueColor;
+         const label = isMe ? `${g.username} (you)` : g.username;
+         const icon = L.divIcon({
+           className: '',
+           html: `<div style='color:#fff;background:${color};padding:2px 6px;border-radius:4px;font-size:11px;font-weight:bold;white-space:nowrap;text-align:center;'>${label}</div>`,
+           iconAnchor: [0, -24]
+         });
+         const marker = L.marker([g.lat, g.lng], { color }).addTo(map);
+         marker.setIcon(icon);
+         marker.bindPopup(`<b>${g.username}</b><br>Guess location<br>${formatDistance(g.distance || 0)} away`);
+         roundResultMarkers.push(marker);
+         allPoints.push([g.lat, g.lng]);
         });
-        const wanted = currentPos || guesses[0];
-        if (wanted) {
-          wlat = wanted.lat != null ? wanted.lat : 0;
-          wlng = wanted.lng != null ? wanted.lng : 0;
+        // Fetch the real wanted location from the server (reliable source of truth), falling back to the frontend street-view position and then any known guess.
+        let locAnchor = null;
+        try {
+          const locRes = await fetch(`/api/session/${sessionCode}/location`);
+          const locData = await locRes.json();
+          if (locData && locData.lat != null && locData.lng != null) locAnchor = { lat: locData.lat, lng: locData.lng };
+        } catch (e) { locAnchor = null; }
+        const me = validGuesses.find(g => !!myName && g.username === myName);
+        const haveGuess = !!(me && me.lat != null && me.lng != null && me.distance != null);
+        const lastKnown = currentPos || validGuesses[0];
+        const desiredLoc = locAnchor || lastKnown || (validGuesses.length > 0 ? { lat: validGuesses[0].lat, lng: validGuesses[0].lng } : null);
+        if (desiredLoc) {
+          wlat = desiredLoc.lat != null ? desiredLoc.lat : 0;
+          wlng = desiredLoc.lng != null ? desiredLoc.lng : 0;
           const wantedName = currentLabel || 'Wanted location';
           wantedMarker.setLatLng([wlat, wlng]);
           wantedMarker.bindTooltip(wantedName, { permanent: true, direction: 'top', offset: [0, -10] });
-          wantedMarker.bindPopup(`<b>${wanted.name || wanted.label || wantedName}</b><br><br>`);
+          wantedMarker.bindPopup(`<b>${wantedName}</b><br><br>`);
           roundResultMarkers.push(wantedMarker);
           allPoints.push([wlat, wlng]);
-          const me = guesses.find(g => !!myName && g.username === myName);
-          const haveGuess = !!(me && me.lat != null && me.lng != null && me.distance != null);
           if (haveGuess) {
             drawPlayerConnection(me.lat, me.lng, wlat, wlng, me.distance || 0);
           }
-          map.fitBounds(L.latLngBounds(allPoints).pad(0.4));
         } else {
           const emptyMarker = L.marker([0, 0]).addTo(map).bindTooltip('Wanted location', { permanent: true });
           roundResultMarkers.push(emptyMarker);
+          allPoints.push([0, 0]);
         }
+        // Always fit bounds so player markers are guaranteed on-screen even when no guesses exist yet.
+        map.fitBounds(L.latLngBounds(allPoints).pad(0.4));
 
         roundResultTimer = setTimeout(async () => {
 
