@@ -331,20 +331,12 @@
         timerEl.textContent = m + ':' + String(s).padStart(2, '0');
         bar.style.color = remainingTime <= 10 ? '#ff5252' : '#ffab40';
         if (remainingTime > 0 && remainingTime <= 10) {
-          document.body.style.background = '#c62828';
-          if (!window._bgBlinkInterval) {
-            window._bgBlinkInterval = setInterval(function() {
-              const flashing = Math.floor(Date.now() / 150) % 2 === 0;
-              document.body.style.background = flashing ? '#c62828' : '#1a1a2e';
-            }, 150);
-          }
+          const flashing = Math.floor(Date.now() / 250) % 2 === 0;
+          document.body.style.background = flashing ? '#c62828' : '#1a1a2e';
         } else {
           document.body.style.background = '#1a1a2e';
-          if (window._bgBlinkInterval) {
-            clearInterval(window._bgBlinkInterval);
-            window._bgBlinkInterval = null;
-          }
         }
+        if (remainingTime <= 0) {
           onTimeout();
           return;
         }
