@@ -315,9 +315,44 @@
       roundEnded = true;
       if (countdownInterval) clearInterval(countdownInterval);
       if (pollStatusInterval) clearInterval(pollStatusInterval);
+      showRoundResults();
       nextRound();
     }
 
+    async function showRoundResults() {
+      try {
+        const res = await fetch(`/api/session/${sessionCode}/guesses?round=${currentRound}`);
+        const data = await res.json();
+        if (!res.ok) return;
+        clearMarkers();
+        if (svMarker) { map.removeLayer(svMarker); svMarker = null; }
+        if (clickMarker) { map.removeLayer(clickMarker); clickMarker = null; }
+        if (polyline) { map.removeLayer(polyline); polyline = null; }
+        if (distanceLabel) { map.removeLayer(distanceLabel); distanceLabel = null; }
+
+        const loc = currentPos || { lat: 0, lng: 0 };
+        let redM = null;
+        try {
+          redM = L.marker([loc.lat, loc.lng], { title: 'Location' }).addTo(map);
+          redM.bindTooltip(currentLabel || 'Location', { permanent: true, direction: 'top', offset: [0, -10] })
+            .bindPopup(`<div style="font-weight:bold;color:#c62828;">${currentLabel || 'Location'}</div>`);
+        } catch (e) {}
+
+        if (data.guesses && data.guesses.length) {
+          for (const g of data.guesses) {
+            if (!g.lat || !g.lng) continue;
+            let mk = L.marker([g.lat, g.lng], { title: g.username }).addTo(map);
+            mk.bindTooltip(g.username, { permanent: true, direction: 'top', offset: [0, -10] })
+              .bindPopup(`<div style="font-weight:bold;color:#1565c0;">${g.username}</div>`);
+          }
+        }
+
+        setTimeout(() => {
+          if (redM) map.removeLayer(redM);
+          redM = null;
+        }, 10000);
+      } catch (e) {}
+    }
     function startCountdown(timerSecs) {
       if (countdownInterval) clearInterval(countdownInterval);
       remainingTime = timerSecs;
