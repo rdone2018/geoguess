@@ -305,6 +305,19 @@ app.get('/api/session/:code/guesses', async (req, res) => {
   }
 });
 
+app.get('/api/session/:code/location', async (req, res) => {
+  try {
+    const session = await db.getSessionByCode(req.params.code);
+    if (!session) return res.status(404).json({ error: 'Session not found' });
+    const round = req.query.round ? parseInt(req.query.round) : session.current_round;
+    const loc = await db.getSessionLocationByRound(session.id, round);
+    if (!loc) return res.status(404).json({ error: 'No location for round' });
+    res.json({ lat: loc.latitude, lng: loc.longitude, label: loc.label || '' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/session/:code/scores', async (req, res) => {
   try {
     const session = await db.getSessionByCode(req.params.code);
