@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 
 <html lang="en">
 
@@ -120,9 +120,9 @@
 
         <div style="display:flex;gap:8px;">
 
-          <button id="btn-world" onclick="selectRegion('world')" style="padding:8px 16px;border:2px solid #4fc3f7;background:#4fc3f7;color:#000;border-radius:6px;cursor:pointer;font-size:14px;">?? World</button>
+          <button id="btn-world" onclick="selectRegion('world')" style="padding:8px 16px;border:2px solid #4fc3f7;background:#4fc3f7;color:#000;border-radius:6px;cursor:pointer;font-size:14px;">🌍 World</button>
 
-          <button id="btn-europe" onclick="selectRegion('europe')" style="padding:8px 16px;border:2px solid #ccc;background:#fff;color:#333;border-radius:6px;cursor:pointer;font-size:14px;">?? Europe</button>
+          <button id="btn-europe" onclick="selectRegion('europe')" style="padding:8px 16px;border:2px solid #ccc;background:#fff;color:#333;border-radius:6px;cursor:pointer;font-size:14px;">🏰 Europe</button>
 
         </div>
 
@@ -709,7 +709,7 @@ function endRound() {
 
           headers: {'Content-Type':'application/json'},
 
-          body: JSON.stringify({ username: myName, lat: 0, lng: 0, remaining_time: 0, guess_made: 0 })
+          body: JSON.stringify({ username: myName, lat: 0, lng: 0, remaining_time: 0 })
 
         }).then(r => r.json()).then(data => {
 
@@ -887,7 +887,7 @@ async function startNextRound() {
 
         const highlight = i < 3 ? 'background:rgba(255,171,64,0.15);' : '';
 
-        const medal = i === 0 ? '??' : i === 1 ? '??' : i === 2 ? '??' : '';
+        const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '';
 
         return `<tr style="${highlight}"><td style="padding:6px 8px;font-size:0.8rem;color:#fff;">${i + 1}</td><td style="padding:6px 8px;font-size:0.8rem;color:#fff;word-wrap:break-word;">${medal} ${s.username}</td><td style="padding:6px 8px;font-size:0.8rem;text-align:right;color:#fff;font-weight:bold;">${s.total}</td></tr>`;
 
@@ -1069,7 +1069,7 @@ async function startNextRound() {
 
             headers: {'Content-Type':'application/json'},
 
-            body: JSON.stringify({ username: myName, lat: clicked.lat, lng: clicked.lng, remaining_time: remainingTime, guess_made: 1 })
+            body: JSON.stringify({ username: myName, lat: clicked.lat, lng: clicked.lng, remaining_time: remainingTime })
 
           }).then(r => r.json()).then(data => {
 
@@ -1241,9 +1241,9 @@ async function startNextRound() {
         const wantedMarker = L.marker([wlat, wlng], { color: '#c62828' }).addTo(map);
         const allPoints = [];
          guesses.forEach(g => {
-            const guessed = g.guess_made == 1;
-            const validCoords = g.lat != null && g.lng != null;
-            if (!guessed || !validCoords) return;
+           const hasGuess = g.distance != null;
+           const validCoords = g.lat != null && g.lng != null;
+           if (!hasGuess || !validCoords) return;
            const isMe = !!myName && g.username === myName;
           const color = isMe ? greenColor : blueColor;
           const label = isMe ? `${g.username} (you)` : g.username;
@@ -1269,7 +1269,7 @@ async function startNextRound() {
           roundResultMarkers.push(wantedMarker);
           allPoints.push([wlat, wlng]);
           const me = guesses.find(g => !!myName && g.username === myName);
-          const haveGuess = !!(me && me.guess_made == 1 && me.lat != null && me.lng != null && me.distance != null);
+          const haveGuess = !!(me && me.lat != null && me.lng != null && me.distance != null);
           if (haveGuess) {
             drawPlayerConnection(me.lat, me.lng, wlat, wlng, me.distance || 0);
           }
