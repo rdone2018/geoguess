@@ -330,12 +330,6 @@
         const s = remainingTime % 60;
         timerEl.textContent = m + ':' + String(s).padStart(2, '0');
         bar.style.color = remainingTime <= 10 ? '#ff5252' : '#ffab40';
-        if (remainingTime <= 10) {
-          const flash = Math.floor(Date.now() / 500) % 2 === 0;
-          bar.style.background = flash ? '#c62828' : '#0f3460';
-        } else {
-          bar.style.background = '#0f3460';
-        }
         if (remainingTime <= 0) {
           onTimeout();
           return;
