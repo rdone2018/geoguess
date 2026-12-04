@@ -315,6 +315,7 @@
       roundEnded = true;
       if (countdownInterval) clearInterval(countdownInterval);
       if (pollStatusInterval) clearInterval(pollStatusInterval);
+      showRoundResults();
       nextRound();
     }
 
@@ -599,6 +600,47 @@
       if (polyline) map.removeLayer(polyline);
       if (distanceLabel) map.removeLayer(distanceLabel);
       clickMarker = null; polyline = null; distanceLabel = null;
+    }
+
+    let roundResultTimer = null;
+    async function showRoundResults() {
+      if (!map || !window.L) return;
+      const round = currentRound;
+      try {
+        const res = await fetch(`/api/session/${sessionCode}/guesses?round=${round}`);
+        const data = await res.json();
+        const guesses = (data && Array.isArray(data.guesses)) ? data.guesses : [];
+        if (roundResultTimer) { clearInterval(roundResultTimer); roundResultTimer = null; }
+        clearMarkers();
+        if (svMarker) { map.removeLayer(svMarker); svMarker = null; }
+        const blueColor = '#1565c0';
+        guesses.forEach(g => {
+          if (g.lat != null && g.lng != null) {
+            L.marker([g.lat, g.lng], { color: blueColor }).addTo(map)
+              .bindTooltip(`${g.username} (${formatDistance(g.distance || 0)})`, { permanent: false, offset: [0, -10] })
+              .bindPopup(`<b>${g.username}</b><br>Guess location<br>${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}`);
+          }
+        });
+        const wanted = currentPos || guesses[0];
+        if (wanted) {
+          const wlat = wanted.lat != null ? wanted.lat : 0;
+          const wlng = wanted.lng != null ? wanted.lng : 0;
+          L.marker([wlat, wlng], { color: '#c62828' }).addTo(map)
+            .bindTooltip('Wanted location', { permanent: true, offset: [0, -10] })
+            .bindPopup(`<b>Wanted Location</b><br>${currentLabel || ''}<br>${wlat.toFixed(5)}, ${wlng.toFixed(5)}`);
+          map.setView([wlat, wlng], 6);
+        } else {
+          L.marker([0, 0]).addTo(map).bindTooltip('Wanted location', { permanent: true });
+        }
+        roundResultTimer = setInterval(() => {
+          if (clickMarker) { map.removeLayer(clickMarker); clickMarker = null; }
+          if (polyline) { map.removeLayer(polyline); polyline = null; }
+          if (distanceLabel) { map.removeLayer(distanceLabel); distanceLabel = null; }
+          roundResultTimer = null;
+        }, 10000);
+      } catch (e) {
+        console.error('showRoundResults failed:', e);
+      }
     }
 
     function updateCoordsDisplay(lat, lng) {

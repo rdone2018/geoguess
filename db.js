@@ -109,6 +109,8 @@ async function initSchema() {
       distance_km DOUBLE NOT NULL,
       time_bonus INT NOT NULL DEFAULT 0,
       points INT NOT NULL,
+      guess_lat DOUBLE DEFAULT NULL,
+      guess_lng DOUBLE DEFAULT NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (session_id) REFERENCES sessions(id),
       FOREIGN KEY (user_id) REFERENCES users(id)
@@ -143,6 +145,8 @@ async function initSchema() {
   await conn.execute('ALTER TABLE location ADD COLUMN IF NOT EXISTS street_id INT DEFAULT NULL');
   await conn.execute('ALTER TABLE location ADD COLUMN IF NOT EXISTS session_id INT DEFAULT NULL');
   await conn.execute("ALTER TABLE sessions ADD COLUMN IF NOT EXISTS region VARCHAR(20) DEFAULT 'world'");
+  await conn.execute('ALTER TABLE scores ADD COLUMN IF NOT EXISTS guess_lat DOUBLE DEFAULT NULL');
+  await conn.execute('ALTER TABLE scores ADD COLUMN IF NOT EXISTS guess_lng DOUBLE DEFAULT NULL');
   conn.release();
 }
 
@@ -409,13 +413,25 @@ async function getSessionLocation(sessionId) {
   return rows[0] || null;
 }
 
-async function insertScore(sessionId, userId, round, distanceKm, timeBonus, points) {
+async function insertScore(sessionId, userId, round, distanceKm, timeBonus, points, guessLat = null, guessLng = null) {
   const conn = await getPool().getConnection();
   await conn.execute(
-    'INSERT INTO scores (session_id, user_id, round, distance_km, time_bonus, points) VALUES (?, ?, ?, ?, ?, ?)',
-    [sessionId, userId, round, distanceKm, timeBonus, points]
+    'INSERT INTO scores (session_id, user_id, round, distance_km, time_bonus, points, guess_lat, guess_lng) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    [sessionId, userId, round, distanceKm, timeBonus, points, guessLat, guessLng]
   );
   conn.release();
+}
+
+async function getSessionGuesses(sessionId, round) {
+  const conn = await getPool().getConnection();
+  const [rows] = await conn.execute(
+    `SELECT u.username, s.guess_lat AS lat, s.guess_lng AS lng, s.distance_km AS distance
+     FROM scores s JOIN users u ON s.user_id = u.id
+     WHERE s.session_id = ? AND s.round = ?`,
+    [sessionId, round]
+  );
+  conn.release();
+  return rows;
 }
 
 async function getSessionScores(sessionId) {
@@ -452,5 +468,5 @@ module.exports = {
   createSession, getSessionByCode, getSessionById, joinSession, getSessionPlayers, startSession, finishAllSessions,
   updateSessionSettings, nextRound,
   insertLocation, getLatestLocation, setSessionLocation, getSessionLocation,
-  insertScore, getSessionScores, getPendingPlayers
+  insertScore, getSessionGuesses, getSessionScores, getPendingPlayers
 };

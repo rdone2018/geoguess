@@ -285,9 +285,21 @@ app.post('/api/session/:code/guess', async (req, res) => {
     const timeBonus = basePoints > 0 ? Math.max(0, (session.timer - (remaining_time || 0)) * 10) : 0;
     const points = basePoints + timeBonus;
 
-    await db.insertScore(session.id, user.id, session.current_round, distanceKm, Math.max(0, timeBonus), points);
+    await db.insertScore(session.id, user.id, session.current_round, distanceKm, Math.max(0, timeBonus), points, lat, lng);
     const pending = await db.getPendingPlayers(session.id, session.current_round);
     res.json({ points, distance_km: Math.round(distanceKm * 100) / 100, time_bonus: Math.max(0, timeBonus), pending, all_done: pending.length === 0 });
+  }   catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/session/:code/guesses', async (req, res) => {
+  try {
+    const session = await db.getSessionByCode(req.params.code);
+    if (!session) return res.status(404).json({ error: 'Session not found' });
+    const round = req.query.round ? parseInt(req.query.round) : session.current_round;
+    const guesses = await db.getSessionGuesses(session.id, round);
+    res.json({ guesses });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
