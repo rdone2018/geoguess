@@ -619,15 +619,15 @@
         if (svMarker) { map.removeLayer(svMarker); svMarker = null; }
         roundResultMarkers = [];
         const blueColor = '#1565c0';
+        const me = guesses.find(g => myName && g.username === myName);
+        const haveGuess = !!(me && me.lat != null && me.lng != null && me.lat !== 0 && me.lng !== 0);
         guesses.forEach(g => {
-          if (g.lat != null && g.lng != null) {
-            const isMe = myName && g.username === myName;
-            const markerColor = isMe ? '#2e7d32' : blueColor;
-            const tooltipText = isMe ? `${g.username} (you) — ${formatDistance(g.distance || 0)}` : `${g.username} (${formatDistance(g.distance || 0)})`;
-            roundResultMarkers.push(L.marker([g.lat, g.lng], { color: markerColor }).addTo(map)
-              .bindTooltip(tooltipText, { permanent: false, offset: [0, -10] })
-              .bindPopup(`<b>${g.username}${isMe ? ' (you)' : ''}</b><br>Guess location<br>${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}`));
-          }
+          const isMe = haveGuess && g.username === myName;
+          const markerColor = isMe ? '#2e7d32' : blueColor;
+          const tooltipText = isMe ? `${g.username} (you) — ${formatDistance(g.distance || 0)}` : `${g.username} (${formatDistance(g.distance || 0)})`;
+          roundResultMarkers.push(L.marker([g.lat, g.lng], { color: markerColor }).addTo(map)
+            .bindTooltip(tooltipText, { permanent: false, offset: [0, -10] })
+            .bindPopup(`<b>${g.username}${isMe ? ' (you)' : ''}</b><br>Guess location<br>${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}`));
         });
         const wanted = currentPos || guesses[0];
         if (wanted) {
@@ -637,12 +637,12 @@
           roundResultMarkers.push(L.marker([wlat, wlng], { color: '#c62828' }).addTo(map)
             .bindTooltip(wantedName, { permanent: true, direction: 'top', offset: [0, -10] })
             .bindPopup(`<b>${wantedName}</b><br>${currentLabel || ''}<br>${wlat.toFixed(5)}, ${wlng.toFixed(5)}`));
-          const me = guesses.find(g => myName && g.username === myName);
-          if (me && me.lat != null && me.lng != null) {
+          if (haveGuess) {
             drawPlayerConnection(me.lat, me.lng, wlat, wlng, me.distance || 0);
+            map.fitBounds(L.latLngBounds([[me.lat, me.lng], [wlat, wlng]]).pad(0.4));
+          } else {
+            map.setView([wlat, wlng], 6);
           }
-          const allPoints = [[me.lat, me.lng], [wlat, wlng]].filter(p => p[0] !== undefined && p[1] !== undefined);
-          if (allPoints.length > 0) map.fitBounds(L.latLngBounds(allPoints).pad(0.4));
         } else {
           roundResultMarkers.push(L.marker([0, 0]).addTo(map).bindTooltip('Wanted location', { permanent: true }));
         }
