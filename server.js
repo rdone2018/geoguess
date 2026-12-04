@@ -263,7 +263,7 @@ app.get('/api/session/:code', async (req, res) => {
 
 app.post('/api/session/:code/guess', async (req, res) => {
   try {
-    const { username, lat, lng, remaining_time } = req.body;
+    const { username, lat, lng, remaining_time, guess_made = 1 } = req.body;
     const session = await db.getSessionByCode(req.params.code);
     if (!session) return res.status(404).json({ error: 'Session not found' });
     if (session.status !== 'active') return res.status(400).json({ error: 'Session not active' });
@@ -285,7 +285,7 @@ app.post('/api/session/:code/guess', async (req, res) => {
     const timeBonus = basePoints > 0 ? Math.max(0, (session.timer - (remaining_time || 0)) * 10) : 0;
     const points = basePoints + timeBonus;
 
-    await db.insertScore(session.id, user.id, session.current_round, distanceKm, Math.max(0, timeBonus), points, lat, lng);
+    await db.insertScore(session.id, user.id, session.current_round, distanceKm, Math.max(0, timeBonus), points, lat, lng, guess_made);
     const pending = await db.getPendingPlayers(session.id, session.current_round);
     res.json({ points, distance_km: Math.round(distanceKm * 100) / 100, time_bonus: Math.max(0, timeBonus), pending, all_done: pending.length === 0 });
   }   catch (err) {

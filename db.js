@@ -111,6 +111,7 @@ async function initSchema() {
       points INT NOT NULL,
       guess_lat DOUBLE DEFAULT NULL,
       guess_lng DOUBLE DEFAULT NULL,
+      guess_made TINYINT NOT NULL DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (session_id) REFERENCES sessions(id),
       FOREIGN KEY (user_id) REFERENCES users(id)
@@ -147,6 +148,7 @@ async function initSchema() {
   await conn.execute("ALTER TABLE sessions ADD COLUMN IF NOT EXISTS region VARCHAR(20) DEFAULT 'world'");
   await conn.execute('ALTER TABLE scores ADD COLUMN IF NOT EXISTS guess_lat DOUBLE DEFAULT NULL');
   await conn.execute('ALTER TABLE scores ADD COLUMN IF NOT EXISTS guess_lng DOUBLE DEFAULT NULL');
+  await conn.execute('ALTER TABLE scores ADD COLUMN IF NOT EXISTS guess_made TINYINT NOT NULL DEFAULT 0');
   conn.release();
 }
 
@@ -413,11 +415,12 @@ async function getSessionLocation(sessionId) {
   return rows[0] || null;
 }
 
-async function insertScore(sessionId, userId, round, distanceKm, timeBonus, points, guessLat = null, guessLng = null) {
+async function insertScore(sessionId, userId, round, distanceKm,
+timeBonus, points, guessLat = null, guessLng = null, guessMade = 1) {
   const conn = await getPool().getConnection();
   await conn.execute(
-    'INSERT INTO scores (session_id, user_id, round, distance_km, time_bonus, points, guess_lat, guess_lng) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [sessionId, userId, round, distanceKm, timeBonus, points, guessLat, guessLng]
+    'INSERT INTO scores (session_id, user_id, round, distance_km, time_bonus, points, guess_lat, guess_lng, guess_made) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [sessionId, userId, round, distanceKm, timeBonus, points, guessLat, guessLng, guessMade]
   );
   conn.release();
 }
