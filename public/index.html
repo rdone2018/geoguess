@@ -429,6 +429,8 @@
         if (clickMarker) { map.removeLayer(clickMarker); clickMarker = null; }
         if (polyline) { map.removeLayer(polyline); polyline = null; }
         if (distanceLabel) { map.removeLayer(distanceLabel); distanceLabel = null; }
+        if (roundResultTimer) { clearInterval(roundResultTimer); roundResultTimer = null; }
+        clearRoundResultMarkers();
         document.getElementById('distance').textContent = '';
         startCountdown(data.timer);
       } catch (e) {
@@ -545,6 +547,7 @@
       initStreetView(loc);
     }
 
+    let roundResultMarkers = [];
     let svScriptLoaded = false;
     function initStreetView(loc) {
       function createPanorama(pos) {
@@ -611,28 +614,31 @@
         const data = await res.json();
         const guesses = (data && Array.isArray(data.guesses)) ? data.guesses : [];
         if (roundResultTimer) { clearInterval(roundResultTimer); roundResultTimer = null; }
+        clearRoundResultMarkers();
         clearMarkers();
         if (svMarker) { map.removeLayer(svMarker); svMarker = null; }
+        roundResultMarkers = [];
         const blueColor = '#1565c0';
         guesses.forEach(g => {
           if (g.lat != null && g.lng != null) {
-            L.marker([g.lat, g.lng], { color: blueColor }).addTo(map)
+            roundResultMarkers.push(L.marker([g.lat, g.lng], { color: blueColor }).addTo(map)
               .bindTooltip(`${g.username} (${formatDistance(g.distance || 0)})`, { permanent: false, offset: [0, -10] })
-              .bindPopup(`<b>${g.username}</b><br>Guess location<br>${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}`);
+              .bindPopup(`<b>${g.username}</b><br>Guess location<br>${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}`));
           }
         });
         const wanted = currentPos || guesses[0];
         if (wanted) {
           const wlat = wanted.lat != null ? wanted.lat : 0;
           const wlng = wanted.lng != null ? wanted.lng : 0;
-          L.marker([wlat, wlng], { color: '#c62828' }).addTo(map)
+          roundResultMarkers.push(L.marker([wlat, wlng], { color: '#c62828' }).addTo(map)
             .bindTooltip('Wanted location', { permanent: true, offset: [0, -10] })
-            .bindPopup(`<b>Wanted Location</b><br>${currentLabel || ''}<br>${wlat.toFixed(5)}, ${wlng.toFixed(5)}`);
+            .bindPopup(`<b>Wanted Location</b><br>${currentLabel || ''}<br>${wlat.toFixed(5)}, ${wlng.toFixed(5)}`));
           map.setView([wlat, wlng], 6);
         } else {
-          L.marker([0, 0]).addTo(map).bindTooltip('Wanted location', { permanent: true });
+          roundResultMarkers.push(L.marker([0, 0]).addTo(map).bindTooltip('Wanted location', { permanent: true }));
         }
         roundResultTimer = setInterval(() => {
+          clearRoundResultMarkers();
           if (clickMarker) { map.removeLayer(clickMarker); clickMarker = null; }
           if (polyline) { map.removeLayer(polyline); polyline = null; }
           if (distanceLabel) { map.removeLayer(distanceLabel); distanceLabel = null; }
@@ -641,6 +647,11 @@
       } catch (e) {
         console.error('showRoundResults failed:', e);
       }
+    }
+
+    function clearRoundResultMarkers() {
+      roundResultMarkers.forEach(m => { if (map && map.hasLayer(m)) map.removeLayer(m); });
+      roundResultMarkers = [];
     }
 
     function updateCoordsDisplay(lat, lng) {
