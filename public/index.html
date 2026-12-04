@@ -1,708 +1,1416 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
+
 <html lang="en">
+
 <head>
+
   <meta charset="UTF-8">
+
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
   <title>GeoGuess</title>
+
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
   <style>
+
     * { margin: 0; padding: 0; box-sizing: border-box; }
+
     body { font-family: sans-serif; background: #1a1a2e; color: #fff; height: 100vh; display: flex; flex-direction: column; }
+
     header { padding: 12px 20px; background: #16213e; display: flex; align-items: center; justify-content: space-between; }
+
     header h1 { font-size: 1.3rem; }
+
     .screen { flex: 1; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 16px; }
+
     .screen.hidden { display: none; }
+
     .card { background: #16213e; padding: 32px; border-radius: 8px; width: 360px; }
+
     .card h2 { margin-bottom: 16px; font-size: 1.2rem; }
+
     .card input { width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #0f3460; border-radius: 4px; background: #1a1a2e; color: #fff; font-size: 0.95rem; }
+
     .card button { width: 100%; padding: 10px; background: #0f3460; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 0.95rem; }
+
     .card button:hover { background: #1a5085; }
+
     .card .error { color: #ff5252; font-size: 0.85rem; margin-top: 8px; }
+
     .card .info { color: #4fc3f7; font-size: 0.9rem; margin-top: 12px; text-align: center; }
+
     .card .code { font-size: 2rem; letter-spacing: 4px; color: #69f0ae; text-align: center; margin: 12px 0; font-family: monospace; }
+
     .lobby-list { list-style: none; margin: 12px 0; }
+
     .lobby-list li { padding: 6px 0; border-bottom: 1px solid #0f3460; }
+
     .honeypot { position: absolute; left: -9999px; opacity: 0; height: 0; width: 0; overflow: hidden; }
+
     #game-screen { flex: 1; display: flex; flex-direction: column; }
+
     #game-screen.hidden { display: none; }
+
     #main { flex: 1; display: flex; }
+
     #sv-container { width: 50%; height: 100%; position: relative; }
+
     #osm-container { width: 50%; height: 100%; }
+
     #coords { padding: 8px 20px; background: #16213e; font-size: 0.85rem; color: #aaa; display: flex; justify-content: space-between; }
+
     #distance { color: #4fc3f7; font-weight: bold; }
+
     .role-btns { display: flex; gap: 12px; }
+
     .role-btns button { flex: 1; padding: 14px; font-size: 1rem; }
+
     #score-overlay { display: flex !important; }
+
   </style>
+
 </head>
+
 <body>
+
   <header>
+
     <div>
+
       <h1>GeoGuess</h1>
+
       <div id="db-status" style="font-size:0.75rem;margin-top:2px;">Checking DB...</div>
+
     </div>
+
     <div id="page-notification" style="color:#666;font-size:0.8rem;text-align:right;"></div>
+
   </header>
 
+
+
   <div id="login-screen" class="screen">
+
     <div class="card">
+
       <h2>Join GeoGuess</h2>
+
       <div id="player-form" style="margin-top:16px;">
+
         <input id="session-code" placeholder="Session code">
+
         <input id="player-name" placeholder="Your name">
+
         <input type="text" class="honeypot" id="player-honeypot" tabindex="-1" autocomplete="off">
+
         <button onclick="joinSession()">Join Session</button>
+
         <div class="error" id="player-error"></div>
+
       </div>
+
       <div id="admin-form" style="display:none; margin-top:16px;">
+
         <input id="admin-name" placeholder="Your name">
+
         <input type="text" class="honeypot" id="admin-honeypot" tabindex="-1" autocomplete="off">
+
         <div style="display:flex;gap:8px;">
+
           <button id="btn-world" onclick="selectRegion('world')" style="padding:8px 16px;border:2px solid #4fc3f7;background:#4fc3f7;color:#000;border-radius:6px;cursor:pointer;font-size:14px;">🌍 World</button>
+
           <button id="btn-europe" onclick="selectRegion('europe')" style="padding:8px 16px;border:2px solid #ccc;background:#fff;color:#333;border-radius:6px;cursor:pointer;font-size:14px;">🏰 Europe</button>
+
         </div>
+
         <button onclick="createSession()" style="margin-top:8px;">Create Game Session</button>
+
         <div class="error" id="admin-error"></div>
+
       </div>
+
     </div>
+
   </div>
+
+
 
   <div id="lobby-screen" class="screen hidden">
+
     <div class="card">
+
       <h2 id="lobby-title">Lobby</h2>
+
       <div class="code" id="lobby-code"></div>
+
       <p style="color:#aaa;font-size:0.85rem;text-align:center;">Share this code with players</p>
+
       <div id="share-url-section" style="margin:16px 0;display:none;">
+
         <p style="color:#aaa;font-size:0.8rem;text-align:center;margin-bottom:8px;">Or share this link:</p>
+
         <div style="display:flex;gap:8px;align-items:center;justify-content:center;">
+
           <input id="share-url" type="text" readonly style="display:none;" value="">
+
           <button id="copy-url-btn" onclick="copyShareUrl()" style="padding:8px 20px;background:#0f3460;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.85rem;white-space:nowrap;">Copy URL</button>
+
         </div>
+
         <p id="copy-feedback" style="color:#69f0ae;font-size:0.75rem;text-align:center;margin-top:6px;display:none;">Copied to clipboard!</p>
+
       </div>
+
       <ul class="lobby-list" id="lobby-players"></ul>
+
       <div id="settings" style="display:none; margin:12px 0;">
+
         <div style="display:flex;gap:12px;justify-content:center;">
+
           <label style="color:#aaa;font-size:0.85rem;">Rounds: <input id="input-rounds" type="number" value="5" min="1" max="10" style="width:50px;padding:4px;background:#1a1a2e;color:#fff;border:1px solid #333;border-radius:4px;"></label>
+
           <label style="color:#aaa;font-size:0.85rem;">Timer (s): <input id="input-timer" type="number" value="60" min="10" max="120" style="width:55px;padding:4px;background:#1a1a2e;color:#fff;border:1px solid #333;border-radius:4px;"></label>
+
         </div>
+
       </div>
+
       <button id="start-btn" onclick="startGame()" style="display:none;">Start Game</button>
+
       <div class="info" id="lobby-info">Waiting for players...</div>
+
     </div>
+
   </div>
+
+
 
   <div id="game-screen" class="hidden">
+
     <div id="countdown-bar" style="padding:8px 20px;background:#0f3460;text-align:center;font-size:1.5rem;font-weight:bold;color:#ffab40;">
+
       <span id="round-info">Round 1/5</span> &nbsp;|&nbsp; <span id="timer-display">1:00</span>
+
     </div>
+
     <div id="main">
+
       <div id="sv-container">
+
         <div id="score-overlay" class="hidden" style="position:absolute;top:20px;right:20px;width:15vw;max-width:200px;background:rgba(22,33,62,0.5);border-radius:12px;padding:16px;z-index:1000;box-shadow:0 4px 16px rgba(0,0,0,0.3);display:none;">
+
           <table id="score-table" style="width:100%;border-collapse:collapse;color:#fff;">
+
             <thead>
+
               <tr style="color:#ffab40;border-bottom:2px solid rgba(255,255,255,0.3);">
+
                 <th style="padding:6px 8px;text-align:left;font-size:0.75rem;font-weight:bold;">#</th>
+
                 <th style="padding:6px 8px;text-align:left;font-size:0.75rem;font-weight:bold;">Player</th>
+
                 <th style="padding:6px 8px;text-align:right;font-size:0.75rem;font-weight:bold;">Pts</th>
+
               </tr>
+
             </thead>
+
             <tbody></tbody>
+
           </table>
+
         </div>
+
       </div>
+
       <div id="osm-container"></div>
+
     </div>
+
     <div id="coords">
+
       <span id="distance"></span>
+
     </div>
+
   </div>
 
+
+
   <script>
+
     let myName = '';
+
     let sessionCode = '';
+
     let sessionRegion = 'world';
+
     let isAdmin = false;
 
+
+
     fetch('/api/db-status').then(r => r.json()).then(data => {
+
       const el = document.getElementById('db-status');
+
       if (data.connected) {
+
         el.textContent = 'DB: Connected';
+
         el.style.color = '#69f0ae';
+
       } else {
+
         el.textContent = 'DB: Error - ' + data.error;
+
         el.style.color = '#ff5252';
+
       }
+
     }).catch(() => {
+
       const el = document.getElementById('db-status');
+
       el.textContent = 'DB: Unreachable';
+
       el.style.color = '#ff5252';
+
     });
+
     let sv, map, currentPos = null, currentLabel = '', svMarker = null, clickMarker = null, polyline = null, distanceLabel = null;
+
     let pollInterval = null;
 
+
+
     if (window.location.search.includes('admin')) {
+
       document.getElementById('player-form').style.display = 'none';
+
       document.getElementById('admin-form').style.display = 'block';
+
     }
+
+
 
     // Check for session code in URL parameter
+
     const urlParams = new URLSearchParams(window.location.search);
+
     const urlCode = urlParams.get('code');
+
     if (urlCode) {
+
       document.getElementById('session-code').value = urlCode;
+
       document.getElementById('player-name').focus();
+
     }
+
+
 
     let selectedRegion = 'europe';
+
     let lastSubmitTime = 0;
+
     const MIN_SUBMIT_INTERVAL = 2000;
 
+
+
     function checkHoneypot(fieldId) {
+
       const val = document.getElementById(fieldId).value;
+
       if (val && val.trim() !== '') {
+
         return true;
+
       }
+
       return false;
+
     }
 
+
+
     function checkTiming() {
+
       const now = Date.now();
+
       if (now - lastSubmitTime < MIN_SUBMIT_INTERVAL) {
+
         return false;
+
       }
+
       lastSubmitTime = now;
+
       return true;
+
     }
+
+
 
     selectRegion('europe');
 
+
+
     function selectRegion(r) {
+
       selectedRegion = r;
+
       const bw = document.getElementById('btn-world');
+
       const be = document.getElementById('btn-europe');
+
       if (r === 'world') {
+
         bw.style.background = '#4fc3f7'; bw.style.color = '#000';
+
         be.style.background = '#fff'; be.style.color = '#333'; be.style.borderColor = '#ccc';
+
       } else {
+
         be.style.background = '#4fc3f7'; be.style.color = '#000';
+
         bw.style.background = '#fff'; bw.style.color = '#333'; bw.style.borderColor = '#ccc';
+
       }
+
     }
+
+
 
     async function createSession() {
+
       if (checkHoneypot('admin-honeypot')) return;
+
       if (!checkTiming()) return;
+
       const username = document.getElementById('admin-name').value.trim();
+
       if (!username) return;
+
       myName = username;
+
       isAdmin = true;
+
       try {
+
         await fetch('/api/admin/create', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({username, honeypot: document.getElementById('admin-honeypot').value}) });
+
         const res = await fetch('/api/admin/session', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({username, region: selectedRegion, honeypot: document.getElementById('admin-honeypot').value}) });
+
         const data = await res.json();
+
         if (!res.ok) throw new Error(data.error);
+
         sessionCode = data.code;
+
         sessionRegion = data.region || 'world';
+
         enterLobby();
+
       } catch (e) {
+
         document.getElementById('admin-error').textContent = e.message;
+
       }
+
     }
+
+
 
     async function joinSession() {
+
       if (checkHoneypot('player-honeypot')) return;
+
       if (!checkTiming()) return;
+
       const code = document.getElementById('session-code').value.trim().toUpperCase();
+
       const username = document.getElementById('player-name').value.trim();
+
       if (!code || !username) return;
+
       myName = username;
+
       isAdmin = false;
+
       try {
+
         const res = await fetch('/api/join', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({code, username, honeypot: document.getElementById('player-honeypot').value}) });
+
         const data = await res.json();
+
         if (!res.ok) throw new Error(data.error);
+
         sessionCode = code;
+
         sessionRegion = data.region || 'world';
+
         if (data.active) {
+
           startGameView({ lat: data.lat, lng: data.lng, label: data.label }, data.rounds, data.timer, data.round);
+
         } else {
+
           enterLobby();
+
         }
+
       } catch (e) {
+
         document.getElementById('player-error').textContent = e.message;
+
       }
+
     }
+
+
 
     function enterLobby() {
+
       document.getElementById('login-screen').classList.add('hidden');
+
       document.getElementById('lobby-screen').classList.remove('hidden');
+
       document.getElementById('lobby-code').textContent = sessionCode;
+
       if (isAdmin) {
+
         document.getElementById('lobby-title').textContent = 'Your Game Lobby';
+
         document.getElementById('start-btn').style.display = 'block';
+
         document.getElementById('settings').style.display = 'block';
+
         document.getElementById('lobby-info').textContent = 'Waiting for players to join...';
+
         // Show share URL section for admin
+
         const shareUrl = window.location.origin + '?code=' + sessionCode;
+
         document.getElementById('share-url').value = shareUrl;
+
         document.getElementById('share-url-section').style.display = 'block';
+
       } else {
+
         document.getElementById('lobby-title').textContent = 'Waiting Room';
+
         document.getElementById('lobby-info').textContent = 'Waiting for admin to start the game...';
+
       }
+
       pollLobby();
+
     }
+
+
 
     function copyShareUrl() {
+
       const urlInput = document.getElementById('share-url');
+
       urlInput.select();
+
       urlInput.setSelectionRange(0, 99999); // For mobile devices
+
       navigator.clipboard.writeText(urlInput.value).then(() => {
+
         const feedback = document.getElementById('copy-feedback');
+
         feedback.style.display = 'block';
+
         setTimeout(() => { feedback.style.display = 'none'; }, 2000);
+
       }).catch(err => {
+
         // Fallback for older browsers
+
         document.execCommand('copy');
+
         const feedback = document.getElementById('copy-feedback');
+
         feedback.style.display = 'block';
+
         setTimeout(() => { feedback.style.display = 'none'; }, 2000);
+
       });
+
     }
+
+
 
     async function pollLobby() {
+
       if (pollInterval) clearInterval(pollInterval);
+
       pollInterval = setInterval(async () => {
+
         try {
+
           const res = await fetch(`/api/session/${sessionCode}`);
+
           const data = await res.json();
+
           const list = document.getElementById('lobby-players');
+
           list.innerHTML = data.players.map(p => `<li>${p === myName ? p + ' (you)' : p}</li>`).join('');
+
           if (data.status === 'active' && data.location) {
+
             clearInterval(pollInterval);
+
             sessionRegion = data.region || 'world';
+
             startGameView(data.location, data.rounds, data.timer, data.current_round);
+
           }
+
         } catch (e) {}
+
       }, 2000);
+
     }
+
+
 
     async function startGame() {
+
       try {
+
         const rounds = parseInt(document.getElementById('input-rounds').value) || 5;
+
         const timer = parseInt(document.getElementById('input-timer').value) || 60;
+
         const res = await fetch(`/api/session/${sessionCode}/start`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({username: myName, rounds, timer}) });
+
         const data = await res.json();
+
         if (!res.ok) throw new Error(data.error);
+
         startGameView({ lat: data.lat, lng: data.lng }, data.rounds, data.timer, data.round);
+
       } catch (e) {
+
         document.getElementById('lobby-info').textContent = e.message;
+
       }
+
     }
+
+
 
     let countdownInterval = null;
-    let totalRounds = 5;
-    let currentRound = 1;
-    let remainingTime = 0;
-    let guessSubmitted = false;
-    let roundEnded = false;
-    let pollStatusInterval = null;
 
-    function endRound() {
+    let totalRounds = 5;
+
+    let currentRound = 1;
+
+    let remainingTime = 0;
+
+    let guessSubmitted = false;
+
+    let roundEnded = false;
+
+    let pollStatusInterval = null;
+    let resultsPhaseActive = false;
+    let resultsTimer = null;
+
+function endRound() {
+
       if (roundEnded) return;
+
       roundEnded = true;
+
       if (countdownInterval) clearInterval(countdownInterval);
+
       if (pollStatusInterval) clearInterval(pollStatusInterval);
+
       showRoundResults();
-      nextRound();
+
     }
+
 
     function startCountdown(timerSecs) {
+
       if (countdownInterval) clearInterval(countdownInterval);
+
       remainingTime = timerSecs;
+
       guessSubmitted = false;
+
       roundEnded = false;
+
       const timerEl = document.getElementById('timer-display');
+
       const bar = document.getElementById('countdown-bar');
+
       function update() {
+
         const m = Math.floor(remainingTime / 60);
+
         const s = remainingTime % 60;
+
         timerEl.textContent = m + ':' + String(s).padStart(2, '0');
+
         bar.style.color = remainingTime <= 10 ? '#ff5252' : '#ffab40';
+
         if (remainingTime <= 10) {
+
           const flash = Math.floor(Date.now() / 500) % 2 === 0;
+
           bar.style.background = flash ? '#c62828' : '#0f3460';
+
         } else {
+
           bar.style.background = '#0f3460';
+
         }
+
         if (remainingTime <= 0) {
+
           onTimeout();
+
           return;
+
         }
+
         remainingTime--;
+
       }
+
       update();
+
       countdownInterval = setInterval(update, 1000);
+
     }
+
+
 
     function onTimeout() {
+
       if (guessSubmitted || roundEnded) return;
+
       guessSubmitted = true;
+
       document.getElementById('distance').textContent = 'Time up! Waiting for others...';
+
       if (myName) {
+
         fetch(`/api/session/${sessionCode}/guess`, {
+
           method: 'POST',
+
           headers: {'Content-Type':'application/json'},
+
           body: JSON.stringify({ username: myName, lat: 0, lng: 0, remaining_time: 0 })
+
         }).then(r => r.json()).then(data => {
+
           if (data.all_done) endRound();
+
         }).catch(() => {});
+
       }
+
       pollRoundStatus();
+
     }
+
+
 
     function onGuessClick() {
+
       if (guessSubmitted || roundEnded) return;
+
       guessSubmitted = true;
+
       pollRoundStatus();
+
     }
+
+
 
     function pollRoundStatus() {
+
       if (pollStatusInterval) clearInterval(pollStatusInterval);
+
       const round = currentRound;
+
       pollStatusInterval = setInterval(async () => {
+
         try {
+
           const res = await fetch(`/api/session/${sessionCode}/round-status?round=${round}`);
+
           const data = await res.json();
+
           if (data.all_done) {
+
             endRound();
+
           } else {
+
             const el = document.getElementById('distance');
+
             el.textContent = el.textContent.split(' | Waiting for:')[0] + ` | Waiting for: ${data.pending.join(', ')}`;
+
           }
+
         } catch (e) {}
+
       }, 2000);
+
     }
+
+
 
     function updateRoundInfo() {
+
       document.getElementById('round-info').textContent = `Round ${currentRound}/${totalRounds}`;
+
     }
 
-    async function nextRound() {
+
+
+async function startNextRound() {
+
       try {
+
         const res = await fetch(`/api/session/${sessionCode}/next-round`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ round: currentRound }) });
+
         const data = await res.json();
+
         if (data.done) {
+
           await showFinalScores();
+
           return;
+
         }
+
         await showScores();
+
         document.getElementById('score-overlay').classList.add('hidden');
+
         document.getElementById('score-overlay').style.display = 'none';
+
         currentRound = data.round;
+
         updateRoundInfo();
+
         currentPos = { lat: data.lat, lng: data.lng };
+
         currentLabel = data.label || '';
+
         if (window.google) {
+
           const svc = new google.maps.StreetViewService();
+
           svc.getPanoramaByLocation({ lat: data.lat, lng: data.lng }, 50, (d, status) => {
+
             if (status === 'OK' && d.location && d.photoId) {
+
               const p = d.location.latLng;
+
               updateCoordsDisplay(p.lat(), p.lng());
+
               sv.setPano(d.photoId);
+
               sv.setPov({ heading: 0, pitch: 0 });
+
             } else {
+
               updateCoordsDisplay(data.lat, data.lng);
+
               sv.setPosition({ lat: data.lat, lng: data.lng });
+
               sv.setPov({ heading: 0, pitch: 0 });
+
             }
+
           });
+
         }
+
         if (map) {
+
           if (sessionRegion === 'europe') map.setView([50, 15], 4);
+
           else map.setView([20, 0], 2);
+
         }
+
         clearMarkers();
+
         if (svMarker) { map.removeLayer(svMarker); svMarker = null; }
+
         if (clickMarker) { map.removeLayer(clickMarker); clickMarker = null; }
+
         if (polyline) { map.removeLayer(polyline); polyline = null; }
+
         if (distanceLabel) { map.removeLayer(distanceLabel); distanceLabel = null; }
+
         if (roundResultTimer) { clearInterval(roundResultTimer); roundResultTimer = null; }
+
         clearRoundResultMarkers();
+
         document.getElementById('distance').textContent = '';
+
         startCountdown(data.timer);
+
       } catch (e) {
+
         document.getElementById('timer-display').textContent = 'Error';
+
       }
+
     }
+
+
 
     async function showFinalScores() {
+
       const res = await fetch(`/api/session/${sessionCode}/scores`);
+
       const data = await res.json();
+
       const tbody = document.querySelector('#score-table tbody');
+
       tbody.innerHTML = data.scores.map((s, i) => {
+
         const highlight = i < 3 ? 'background:rgba(255,171,64,0.15);' : '';
+
         const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '';
+
         return `<tr style="${highlight}"><td style="padding:6px 8px;font-size:0.8rem;color:#fff;">${i + 1}</td><td style="padding:6px 8px;font-size:0.8rem;color:#fff;word-wrap:break-word;">${medal} ${s.username}</td><td style="padding:6px 8px;font-size:0.8rem;text-align:right;color:#fff;font-weight:bold;">${s.total}</td></tr>`;
+
       }).join('');
+
       document.getElementById('page-notification').textContent = isAdmin ? 'Create new game to play again' : 'Game Over!';
+
       document.getElementById('round-info').textContent = 'Final Results';
+
       const overlay = document.getElementById('score-overlay');
+
       overlay.classList.remove('hidden');
+
       overlay.style.display = 'block';
+
       
+
       let btn = document.getElementById('new-game-btn');
+
       if (!btn) {
+
         btn = document.createElement('button');
+
         btn.id = 'new-game-btn';
+
         btn.textContent = 'Create New Session';
+
         btn.style.cssText = 'margin-top:8px;padding:8px 16px;background:#ffab40;color:#000;border:none;border-radius:6px;font-size:0.8rem;cursor:pointer;font-weight:bold;width:100%;word-wrap:break-word;display:block;';
+
         btn.onclick = () => window.location.href = '/?admin';
+
         document.getElementById('page-notification').appendChild(btn);
+
       }
+
       if (isAdmin) {
+
         btn.style.display = 'block';
+
       } else {
+
         btn.style.display = 'none';
+
       }
+
     }
+
+
 
     async function showScores() {
+
       const res = await fetch(`/api/session/${sessionCode}/scores`);
+
       const data = await res.json();
+
       const tbody = document.querySelector('#score-table tbody');
+
       tbody.innerHTML = data.scores.map((s, i) =>
+
         `<tr><td style="padding:6px 8px;font-size:0.8rem;color:#fff;">${i + 1}</td><td style="padding:6px 8px;font-size:0.8rem;color:#fff;word-wrap:break-word;">${s.username}</td><td style="padding:6px 8px;font-size:0.8rem;text-align:right;color:#fff;">${s.total}</td></tr>`
+
       ).join('');
+
       document.getElementById('page-notification').textContent = 'Next round in 5s...';
+
       const overlay = document.getElementById('score-overlay');
+
       overlay.classList.remove('hidden');
+
       overlay.style.display = 'block';
+
       await new Promise(r => setTimeout(r, 5000));
+
       overlay.classList.add('hidden');
+
       overlay.style.display = 'none';
+
       document.getElementById('page-notification').textContent = '';
+
     }
+
+
 
     function startGameView(loc, rounds, timer, round) {
+
       document.getElementById('login-screen').classList.add('hidden');
+
       document.getElementById('lobby-screen').classList.add('hidden');
+
       document.getElementById('game-screen').classList.remove('hidden');
+
       totalRounds = rounds || 5;
+
       currentRound = round || 1;
+
       updateRoundInfo();
+
       currentPos = { lat: loc.lat, lng: loc.lng };
+
       currentLabel = loc.label || '';
+
       initMaps(loc);
+
       startCountdown(timer || 60);
+
     }
+
+
 
     function initMaps(loc) {
+
       if (sessionRegion === 'europe') {
+
         map = L.map('osm-container').setView([50, 15], 4);
+
       } else {
+
         map = L.map('osm-container').setView([20, 0], 2);
+
       }
+
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+
         maxZoom: 19,
+
         attribution: '&copy; OpenStreetMap contributors'
+
       }).addTo(map);
 
+
+
       map.on('click', function(e) {
+
         if (guessSubmitted || roundEnded) return;
+
         clearMarkers();
+
         if (svMarker) { map.removeLayer(svMarker); svMarker = null; }
+
         const clicked = { lat: e.latlng.lat, lng: e.latlng.lng };
+
         clickMarker = L.marker(e.latlng, { title: 'Your guess' }).addTo(map);
+
         if (currentPos) {
+
           svMarker = L.marker([currentPos.lat, currentPos.lng], { title: currentLabel || 'Street View' }).addTo(map);
+
           svMarker.bindTooltip(currentLabel || 'Street View', { permanent: true, direction: 'top', offset: [0, -10] });
+
           const d = haversine(currentPos.lat, currentPos.lng, clicked.lat, clicked.lng);
+
           document.getElementById('distance').textContent = `Distance: ${formatDistance(d)}`;
+
           polyline = L.polyline([[currentPos.lat, currentPos.lng], [clicked.lat, clicked.lng]], { color: '#ff5252', weight: 3, dashArray: '8 8' }).addTo(map);
+
           distanceLabel = L.marker(e.latlng, {
+
             icon: L.divIcon({
+
               className: '',
+
               html: `<div style="background:#1a1a2e;color:#4fc3f7;padding:4px 8px;border-radius:4px;font-size:12px;white-space:nowrap;border:1px solid #4fc3f7;">${formatDistance(d)}</div>`,
+
               iconSize: [0, 0]
+
             })
+
           }).addTo(map);
+
         }
+
         if (!guessSubmitted && myName) {
+
           onGuessClick();
+
           fetch(`/api/session/${sessionCode}/guess`, {
+
             method: 'POST',
+
             headers: {'Content-Type':'application/json'},
+
             body: JSON.stringify({ username: myName, lat: clicked.lat, lng: clicked.lng, remaining_time: remainingTime })
+
           }).then(r => r.json()).then(data => {
+
             if (data.all_done) {
+
               endRound();
+
             }
+
           }).catch(() => {});
+
         }
+
       });
 
+
+
       initStreetView(loc);
+
     }
+
+
 
     let roundResultMarkers = [];
+
     let svScriptLoaded = false;
+
     function initStreetView(loc) {
+
       function createPanorama(pos) {
+
         updateCoordsDisplay(pos.lat, pos.lng);
+
         if (sv) {
+
           sv.setPosition(pos);
+
           sv.setPov({ heading: 0, pitch: 0 });
+
           return;
+
         }
+
         sv = new google.maps.StreetViewPanorama(document.getElementById('sv-container'), {
+
           position: pos,
+
           pov: { heading: 0, pitch: 0 },
+
           zoom: 1,
+
           addressControl: false,
+
           zoomControl: false,
+
           fullscreenControl: false,
+
           streetSideControls: false,
+
           showRoadLabels: false,
+
           showBuildingLabels: false,
+
           enableCloseButton: false
+
         });
+
       }
+
       function snapAndShow() {
+
         const svc = new google.maps.StreetViewService();
+
         svc.getPanoramaByLocation({ lat: loc.lat, lng: loc.lng }, 50, (data, status) => {
+
           if (status === 'OK' && data.location) {
+
             const p = data.location.latLng;
+
             createPanorama({ lat: p.lat(), lng: p.lng() });
+
           } else {
+
             createPanorama({ lat: loc.lat, lng: loc.lng });
+
           }
+
         });
+
       }
+
       if (svScriptLoaded) {
+
         snapAndShow();
+
         return;
+
       }
+
       fetch('/api/config')
+
         .then(r => r.json())
+
         .then(({ apiKey }) => {
+
           const s = document.createElement('script');
+
           s.src = 'https://maps.googleapis.com/maps/api/js?key=' + apiKey + '&v=weekly';
+
           s.onload = () => { svScriptLoaded = true; snapAndShow(); };
+
           s.onerror = () => {
+
             document.getElementById('sv-container').innerHTML = '<p style="color:#ff5252;padding:20px;">Failed to load Street View</p>';
+
           };
+
           document.head.appendChild(s);
+
         });
+
     }
+
+
 
     function clearMarkers() {
+
       if (clickMarker) map.removeLayer(clickMarker);
+
       if (polyline) map.removeLayer(polyline);
+
       if (distanceLabel) map.removeLayer(distanceLabel);
+
       clickMarker = null; polyline = null; distanceLabel = null;
+
     }
 
+
+
     let roundResultTimer = null;
+
     async function showRoundResults() {
+
       if (!map || !window.L) return;
+
       const round = currentRound;
+
       try {
+
         const res = await fetch(`/api/session/${sessionCode}/guesses?round=${round}`);
+
         const data = await res.json();
+
         const guesses = (data && Array.isArray(data.guesses)) ? data.guesses : [];
+
         if (roundResultTimer) { clearInterval(roundResultTimer); roundResultTimer = null; }
+
         clearRoundResultMarkers();
+
         clearMarkers();
+
         if (svMarker) { map.removeLayer(svMarker); svMarker = null; }
+
         roundResultMarkers = [];
+
         const blueColor = '#1565c0';
-        const me = guesses.find(g => myName && g.username === myName);
-        const haveGuess = !!(me && me.lat != null && me.lng != null && me.lat !== 0 && me.lng !== 0);
+        const greenColor = '#2e7d32';
+        let wlat = 0, wlng = 0;
+        const wantedMarker = L.marker([wlat, wlng], { color: '#c62828' }).addTo(map);
+        const allPoints = [];
         guesses.forEach(g => {
-          const isMe = haveGuess && g.username === myName;
-          const markerColor = isMe ? '#2e7d32' : blueColor;
-          const tooltipText = isMe ? `${g.username} (you) — ${formatDistance(g.distance || 0)}` : `${g.username} (${formatDistance(g.distance || 0)})`;
-          roundResultMarkers.push(L.marker([g.lat, g.lng], { color: markerColor }).addTo(map)
-            .bindTooltip(tooltipText, { permanent: false, offset: [0, -10] })
-            .bindPopup(`<b>${g.username}${isMe ? ' (you)' : ''}</b><br>Guess location<br>${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}`));
+          const valid = g.lat != null && g.lng != null;
+          if (!valid) return;
+          const isMe = !!myName && g.username === myName;
+          const color = isMe ? greenColor : blueColor;
+          const label = isMe ? `${g.username} (you)` : g.username;
+          const icon = L.divIcon({
+            className: '',
+            html: `<div style='color:#fff;background:${color};padding:2px 6px;border-radius:4px;font-size:11px;font-weight:bold;white-space:nowrap;text-align:center;'>${label}</div>`,
+            iconAnchor: [0, -24]
+          });
+          const marker = L.marker([g.lat, g.lng], { color }).addTo(map);
+          marker.setIcon(icon);
+          marker.bindPopup(`<b>${g.username}</b><br>Guess location<br>${formatDistance(g.distance || 0)} away`);
+          roundResultMarkers.push(marker);
+          allPoints.push([g.lat, g.lng]);
         });
         const wanted = currentPos || guesses[0];
         if (wanted) {
-          const wlat = wanted.lat != null ? wanted.lat : 0;
-          const wlng = wanted.lng != null ? wanted.lng : 0;
+          wlat = wanted.lat != null ? wanted.lat : 0;
+          wlng = wanted.lng != null ? wanted.lng : 0;
           const wantedName = currentLabel || 'Wanted location';
-          roundResultMarkers.push(L.marker([wlat, wlng], { color: '#c62828' }).addTo(map)
-            .bindTooltip(wantedName, { permanent: true, direction: 'top', offset: [0, -10] })
-            .bindPopup(`<b>${wantedName}</b><br>${currentLabel || ''}<br>${wlat.toFixed(5)}, ${wlng.toFixed(5)}`));
+          wantedMarker.setLatLng([wlat, wlng]);
+          wantedMarker.bindTooltip(wantedName, { permanent: true, direction: 'top', offset: [0, -10] });
+          wantedMarker.bindPopup(`<b>${wanted.name || wanted.label || wantedName}</b><br><br>`);
+          roundResultMarkers.push(wantedMarker);
+          allPoints.push([wlat, wlng]);
+          const me = guesses.find(g => !!myName && g.username === myName);
+          const haveGuess = !!(me && me.lat != null && me.lng != null && me.distance != null);
           if (haveGuess) {
             drawPlayerConnection(me.lat, me.lng, wlat, wlng, me.distance || 0);
-            map.fitBounds(L.latLngBounds([[me.lat, me.lng], [wlat, wlng]]).pad(0.4));
-          } else {
-            map.setView([wlat, wlng], 6);
           }
+          map.fitBounds(L.latLngBounds(allPoints).pad(0.4));
         } else {
-          roundResultMarkers.push(L.marker([0, 0]).addTo(map).bindTooltip('Wanted location', { permanent: true }));
+          const emptyMarker = L.marker([0, 0]).addTo(map).bindTooltip('Wanted location', { permanent: true });
+          roundResultMarkers.push(emptyMarker);
         }
-        roundResultTimer = setInterval(() => {
+
+        roundResultTimer = setTimeout(async () => {
+
           clearRoundResultMarkers();
-          if (clickMarker) { map.removeLayer(clickMarker); clickMarker = null; }
-          if (polyline) { map.removeLayer(polyline); polyline = null; }
-          if (distanceLabel) { map.removeLayer(distanceLabel); distanceLabel = null; }
+          if (polyline) {
+            map.removeLayer(polyline);
+            polyline = null;
+          }
+          if (distanceLabel) {
+            map.removeLayer(distanceLabel);
+            distanceLabel = null;
+          }
+          if (svMarker) {
+            map.removeLayer(svMarker);
+            svMarker = null;
+          }
           roundResultTimer = null;
+          await startNextRound();
+
         }, 10000);
+
       } catch (e) {
+
         console.error('showRoundResults failed:', e);
+
       }
+
     }
+
+
 
     function clearRoundResultMarkers() {
+
       roundResultMarkers.forEach(m => { if (map && map.hasLayer(m)) map.removeLayer(m); });
+
       roundResultMarkers = [];
+
     }
+
+
 
     function drawPlayerConnection(guessLat, guessLng, wlat, wlng, distanceKm) {
+
       if (!polyline) polyline = L.polyline([[guessLat, guessLng], [wlat, wlng]], { color: '#2e7d32', weight: 4, opacity: 0.8 }).addTo(map);
+
       else { polyline.setLatLngs([[guessLat, guessLng],
+
         [wlat, wlng]]); }
+
       if (distanceLabel && map.hasLayer(distanceLabel)) map.removeLayer(distanceLabel);
+
       const midLat = (guessLat + wlat) / 2;
+
       const midLng = (guessLng + wlng) / 2;
+
       distanceLabel = L.marker([midLat, midLng], {
+
         icon: L.divIcon({
+
           className: '',
+
           html: `<div style="color:#c62828;font-weight:bold;padding:4px 8px;font-size:12px;white-space:nowrap;">${formatDistance(distanceKm)} away</div>`,
+
           iconSize: [0, 0]
+
         })
-      }).addTo(map);
+
+       }).addTo(map);
+
     }
+
+
+
+    function clearTimer() {
+
+      if (polyline) { map.removeLayer(polyline); polyline = null; }
+
+      if (distanceLabel) { map.removeLayer(distanceLabel); distanceLabel = null; }
+
+    }
+
+
 
     function updateCoordsDisplay(lat, lng) {
+
       const el = document.getElementById('sv-coords');
+
       if (el) el.textContent = lat.toFixed(6) + ', ' + lng.toFixed(6);
+
     }
+
+
 
     function haversine(lat1, lon1, lat2, lon2) {
+
       const R = 6371;
+
       const dLat = (lat2 - lat1) * Math.PI / 180;
+
       const dLon = (lon2 - lon1) * Math.PI / 180;
+
       const a = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);
+
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+
     }
 
+
+
     function formatDistance(km) {
+
       if (km < 1) return Math.round(km * 1000) + ' m';
+
       if (km < 100) return km.toFixed(1) + ' km';
+
       return Math.round(km) + ' km';
+
     }
+
   </script>
+
   <footer style="text-align:center;padding:12px 0;color:#666;font-size:0.8rem;">
+
     GeoGuess &copy; 2026 <a href="https://github.com/rdone2018" target="_blank" style="color:#4fc3f7;">rdone2018</a>
+
     <a href="https://github.com/rdone2018/geoguess" style="color:#4fc3f7;">Source code on GitHub</a>
+
     Free to copy and use. Keep the mention of the original author.
+
     <a href="https://github.com/rdone2018/geoguess/blob/main/LICENSE.txt" style="color:#4fc3f7;">Conditions of use</a>
+
   </footer>
+
 </body>
+
 </html>
+
