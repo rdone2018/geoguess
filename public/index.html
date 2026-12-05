@@ -951,7 +951,7 @@ async function startNextRound() {
 
       ).join('');
 
-      document.getElementById('page-notification').textContent = 'Next round in 5s...';
+       document.getElementById('page-notification').textContent = 'Next round in 1s...';
 
       const overlay = document.getElementById('score-overlay');
 
@@ -959,7 +959,7 @@ async function startNextRound() {
 
       overlay.style.display = 'block';
 
-      await new Promise(r => setTimeout(r, 5000));
+      await new Promise(r => setTimeout(r, 1000));
 
       overlay.classList.add('hidden');
 
