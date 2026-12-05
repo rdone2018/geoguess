@@ -1255,10 +1255,12 @@ validGuesses.forEach(g => {
 
         // Fetch the real wanted location from the server (reliable source of truth), falling back to the frontend street-view position and then any known guess.
         let locAnchor = null;
+        let locLabel = '';
         try {
           const locRes = await fetch(`/api/session/${sessionCode}/location`);
           const locData = await locRes.json();
           if (locData && locData.lat != null && locData.lng != null) locAnchor = { lat: locData.lat, lng: locData.lng };
+          if (locData && locData.label) locLabel = locData.label;
         } catch (e) { locAnchor = null; }
         const me = validGuesses.find(g => !!myName && g.username === myName);
         const haveGuess = !!(me && me.lat != null && me.lng != null && me.distance != null && !(Math.abs(me.lat) < 0.01 && Math.abs(me.lng) < 0.01));
@@ -1267,7 +1269,7 @@ validGuesses.forEach(g => {
         if (desiredLoc) {
           wlat = desiredLoc.lat != null ? desiredLoc.lat : 0;
           wlng = desiredLoc.lng != null ? desiredLoc.lng : 0;
-          const wantedName = currentLabel || 'Wanted location';
+          const wantedName = locLabel || currentLabel || 'Wanted location';
           wantedMarker.setLatLng([wlat, wlng]);
           wantedMarker.bindTooltip(wantedName, { permanent: true, direction: 'top', offset: [0, -10] });
           wantedMarker.bindPopup(`<b>${wantedName}</b><br><br>`);

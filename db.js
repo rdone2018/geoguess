@@ -406,7 +406,7 @@ async function setSessionLocation(sessionId, locationId) {
 async function getSessionLocation(sessionId) {
   const conn = await getPool().getConnection();
   const [rows] = await conn.execute(
-    'SELECT l.latitude, l.longitude FROM sessions s JOIN location l ON s.location_id = l.id WHERE s.id = ?',
+    'SELECT l.latitude, l.longitude, l.label AS label FROM sessions s JOIN location l ON s.location_id = l.id WHERE s.id = ?',
     [sessionId]
   );
   conn.release();

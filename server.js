@@ -309,7 +309,7 @@ app.get('/api/session/:code/location', async (req, res) => {
     const session = await db.getSessionByCode(req.params.code);
     if (!session) return res.status(404).json({ error: 'Session not found' });
     const loc = await db.getSessionLocation(session.id);
-    res.json(loc ? { lat: loc.latitude, lng: loc.longitude, label: null } : { lat: null, lng: null, label: null });
+    res.json(loc ? { lat: loc.latitude, lng: loc.longitude, label: loc?.label } : { lat: null, lng: null, label: null });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
