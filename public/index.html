@@ -1330,7 +1330,7 @@ async function startNextRound() {
 
     function drawPlayerConnection(guessLat, guessLng, wlat, wlng, distanceKm) {
 
-      if (!polyline) polyline = L.polyline([[guessLat, guessLng], [wlat, wlng]], { color: '#2e7d32', weight: 2, opacity: 0.8, dashArray: '8 8' }).addTo(map);
+      if (!polyline) polyline = L.polyline([[guessLat, guessLng], [wlat, wlng]], { color: '#aa0000', weight: 2, opacity: 0.8, dashArray: '8 8' }).addTo(map);
 
       else { polyline.setLatLngs([[guessLat, guessLng],
 
