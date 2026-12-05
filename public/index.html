@@ -1240,23 +1240,20 @@ async function startNextRound() {
         let wlat = 0, wlng = 0;
         const wantedMarker = L.marker([wlat, wlng], { color: '#c62828' }).addTo(map);
         const allPoints = [];
-        // Filter out timed-out players whose guess landed at [0,0] so their markers don't cluster in the Gulf of Guinea.
-        const validGuesses = guesses.filter(g => g.distance != null && g.lat != null && g.lng != null && !(Math.abs(g.lat) < 0.01 && Math.abs(g.lng) < 0.01));
-        validGuesses.forEach(g => {
-          const isMe = !!myName && g.username === myName;
-         const color = isMe ? greenColor : blueColor;
-         const label = isMe ? `${g.username} (you)` : g.username;
-         const icon = L.divIcon({
-           className: '',
-           html: `<div style='color:#fff;background:${color};padding:2px 6px;border-radius:4px;font-size:11px;font-weight:bold;white-space:nowrap;text-align:center;'>${label}</div>`,
-           iconAnchor: [0, -24]
-         });
-         const marker = L.marker([g.lat, g.lng], { color }).addTo(map);
-         marker.setIcon(icon);
-         marker.bindPopup(`<b>${g.username}</b><br>Guess location<br>${formatDistance(g.distance || 0)} away`);
-         roundResultMarkers.push(marker);
-         allPoints.push([g.lat, g.lng]);
-        });
+// Show every participant so player markers are visible for all participants. Players who timed out store their guess at [0,0], are styled in gray, and skip the connection line.
+const validGuesses = guesses.filter(g => g.distance != null && g.lat != null && g.lng != null);
+const grayColor = '#607d8b';
+validGuesses.forEach(g => {
+  const isMe = !!myName && g.username === myName;
+  const timedOut = Math.abs(g.lat) < 0.01 && Math.abs(g.lng) < 0.01;
+  const color = isMe ? greenColor : (timedOut ? grayColor : blueColor);
+  const label = isMe ? `${g.username} (you)` : g.username;
+  const marker = L.marker([g.lat, g.lng], { color }).addTo(map);
+  marker.bindTooltip(`<div style="background:${color};color:#fff;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:bold;">${label}</div>`, { permanent: true, direction: 'top', offset: [0, -24] });
+  marker.bindPopup(`<b>${g.username}</b><br>Guess location<br>${formatDistance(g.distance || 0)} away`);
+  roundResultMarkers.push(marker);
+  allPoints.push([g.lat, g.lng]);
+});
         // Fetch the real wanted location from the server (reliable source of truth), falling back to the frontend street-view position and then any known guess.
         let locAnchor = null;
         try {
@@ -1265,7 +1262,7 @@ async function startNextRound() {
           if (locData && locData.lat != null && locData.lng != null) locAnchor = { lat: locData.lat, lng: locData.lng };
         } catch (e) { locAnchor = null; }
         const me = validGuesses.find(g => !!myName && g.username === myName);
-        const haveGuess = !!(me && me.lat != null && me.lng != null && me.distance != null);
+        const haveGuess = !!(me && me.lat != null && me.lng != null && me.distance != null && !(Math.abs(me.lat) < 0.01 && Math.abs(me.lng) < 0.01));
         const lastKnown = currentPos || validGuesses[0];
         const desiredLoc = locAnchor || lastKnown || (validGuesses.length > 0 ? { lat: validGuesses[0].lat, lng: validGuesses[0].lng } : null);
         if (desiredLoc) {
