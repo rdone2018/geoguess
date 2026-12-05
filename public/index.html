@@ -1283,12 +1283,12 @@ validGuesses.forEach(g => {
           roundResultMarkers.push(emptyMarker);
           allPoints.push([0, 0]);
         }
-        // Fit the view. When players have guessed, frame everyone together. When nobody has guessed yet, don't max-zoom onto the wanted point — show a ~100km x 100km area around it instead.
+        // Fit the view. When players have guessed, frame everyone together. When nobody has guessed yet, don't max-zoom onto the wanted point — show a ~500km x 500km area around it instead.
         if (validGuesses.length > 0) {
           map.fitBounds(L.latLngBounds(allPoints).pad(0.4));
         } else if (desiredLoc) {
-          const halfLatDeg = 50 / 111.32;
-          const halfLngDeg = 50 / (111.32 * Math.cos((wlat * Math.PI) / 180));
+          const halfLatDeg = 250 / 111.32;
+          const halfLngDeg = 250 / (111.32 * Math.cos((wlat * Math.PI) / 180));
           const viewBounds = L.latLngBounds([wlat - halfLatDeg, wlng - halfLngDeg], [wlat + halfLatDeg, wlng + halfLngDeg]);
           map.fitBounds(viewBounds);
         } else {
